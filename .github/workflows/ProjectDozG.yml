@@ -249,36 +249,35 @@ jobs:
           SRC_A04="$TMP_A04/patches/target/a04"
 
           if [ -d "$SRC_A04/files" ]; then
-              cp -rn "$SRC_A04/files/." "$DEST_DIR/Stock/" || true
+            cp -rn "$SRC_A04/files/." "$DEST_DIR/Stock/" || true
           fi
 
           if [ -d "$SRC_A04/edits" ]; then
-              cp -rn "$SRC_A04/edits/." "$DEST_DIR/Stock/" || true
-              if [ -f "$SRC_A04/edits/system/system/etc/floating_feature.xml" ]; then
-                  cp -f "$SRC_A04/edits/system/system/etc/floating_feature.xml" "$DEST_DIR/floating_feature.xml"
-              fi
+            cp -rn "$SRC_A04/edits/." "$DEST_DIR/Stock/" || true
+            if [ -f "$SRC_A04/edits/system/system/etc/floating_feature.xml" ]; then
+              cp -f "$SRC_A04/edits/system/system/etc/floating_feature.xml" "$DEST_DIR/floating_feature.xml"
+            fi
           fi
 
           if [ -f "$SRC_A04/config/parts_info" ]; then
-              cp -f "$SRC_A04/config/parts_info" "$DEST_DIR/parts_info"
-              echo "=== parts_info for SM-A045F ==="
-              cat "$DEST_DIR/parts_info"
+            cp -f "$SRC_A04/config/parts_info" "$DEST_DIR/parts_info"
+            echo "=== parts_info for SM-A045F ==="
+            cat "$DEST_DIR/parts_info"
           fi
 
           if [ ! -f "$DEST_DIR/config" ]; then
-              cat <<'EOF' > "$DEST_DIR/config"
-STOCK_VNDK_VERSION=31
-USE_ALT_SDHMS_APP=TRUE
-STOCK_HAS_AB_SLOT=FALSE
-STOCK_DEVICE_CHIPSET=mt6765
-STOCK_HAS_ESIM_SUPPORT=FALSE
-SDHMS_MAX_SUPPORTED_OS_SDK=34
-STOCK_HAS_SEPARATE_SYSTEM_EXT=FALSE
-STOCK_DVFS_FILENAME=dvfs_policy_mt6765_xx
-STOCK_SIOP_POLICY_FILENAME=siop_a04_mt6765
-STOCK_DEVICE_CPU_ABILIST=arm64-v8a,armeabi-v7a,armeabi
-SOURCE=A045FXXU7EXH2
-EOF
+            printf '%s\n' \
+              'STOCK_VNDK_VERSION=31' \
+              'USE_ALT_SDHMS_APP=TRUE' \
+              'STOCK_HAS_AB_SLOT=FALSE' \
+              'STOCK_DEVICE_CHIPSET=mt6765' \
+              'STOCK_HAS_ESIM_SUPPORT=FALSE' \
+              'SDHMS_MAX_SUPPORTED_OS_SDK=34' \
+              'STOCK_HAS_SEPARATE_SYSTEM_EXT=FALSE' \
+              'STOCK_DVFS_FILENAME=dvfs_policy_mt6765_xx' \
+              'STOCK_SIOP_POLICY_FILENAME=siop_a04_mt6765' \
+              'STOCK_DEVICE_CPU_ABILIST=arm64-v8a,armeabi-v7a,armeabi' \
+              'SOURCE=A045FXXU7EXH2' > "$DEST_DIR/config"
           fi
 
           rm -rf "$TMP_A04"
@@ -561,6 +560,6 @@ EOF
           export ONEUI_VERSION="$((ONEUI_VERSION / 10000)).$(((ONEUI_VERSION / 100) % 100))"
           export BUILD_VERSION=$(GET_PROP "$FIRM_DIR" "system" "ro.build.version.incremental")
           export SDK_VERSION=$(GET_PROP "$FIRM_DIR" "system" "ro.system.build.version.sdk")
-          export SECURITY_PATCH=$(GET_PROP "$FIRM_DIR" "system" "ro.build.version.security_patch")
+          export SECURITY_PATCH=$(GET_PROP "$FIRM_DIR" "system" "ro.system.build.version.security_patch")
           export CPU_ABILIST=$(GET_PROP "$FIRM_DIR" "system" "ro.system.product.cpu.abilist")
           bash release.sh
