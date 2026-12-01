@@ -1,4 +1,4 @@
-name: ProjectDozG Tools
+Name: ProjectDozG Tools
 
 on:
   workflow_dispatch:
@@ -220,7 +220,7 @@ jobs:
           echo "CREATE_FLASHABLE_ZIP=${{ inputs.CREATE_FLASHABLE_ZIP }}" | tee -a "$GITHUB_ENV"
 
           if [ "$STOCK_DEV" = "SM-A045F" ] || { [ "$STOCK_DEV" = "SM-A127F" ] && [ "${{ inputs.A127F_KERNEL }}" = "4.19" ]; }; then
-              echo "USE_UI_8_TETHERING_APEX=True" | tee -a "$GITHUB_ENV"
+            echo "USE_UI_8_TETHERING_APEX=True" | tee -a "$GITHUB_ENV"
           fi
 
           echo "OUTPUT_FILESYSTEM=${{ inputs.OUTPUT_FILESYSTEM }}" | tee -a "$GITHUB_ENV"
@@ -254,8 +254,19 @@ jobs:
 
           if [ -d "$SRC_A04/edits" ]; then
             cp -rn "$SRC_A04/edits/." "$DEST_DIR/Stock/" || true
-            if [ -f "$SRC_A04/edits/system/system/etc/floating_feature.xml" ]; then
-              cp -f "$SRC_A04/edits/system/system/etc/floating_feature.xml" "$DEST_DIR/floating_feature.xml"
+          fi
+
+          if [ ! -f "$DEST_DIR/floating_feature.xml" ]; then
+            FOUND_FF="$(find "$SRC_A04" "$DEST_DIR/Stock" -name 'floating_feature.xml' -type f 2>/dev/null | head -n 1 || true)"
+            if [ -n "$FOUND_FF" ]; then
+              cp -f "$FOUND_FF" "$DEST_DIR/floating_feature.xml"
+            else
+              printf '%s\n' \
+                '<?xml version="1.0" encoding="UTF-8"?>' \
+                '<SecFloatingFeatureSet>' \
+                '  <SEC_FLOATING_FEATURE_SETTINGS_CONFIG_BRAND_NAME>Galaxy A04</SEC_FLOATING_FEATURE_SETTINGS_CONFIG_BRAND_NAME>' \
+                '  <SEC_FLOATING_FEATURE_SYSTEM_CONFIG_SIOP_POLICY_FILENAME>siop_a04_mt6765</SEC_FLOATING_FEATURE_SYSTEM_CONFIG_SIOP_POLICY_FILENAME>' \
+                '</SecFloatingFeatureSet>' > "$DEST_DIR/floating_feature.xml"
             fi
           fi
 
@@ -281,7 +292,7 @@ jobs:
           fi
 
           rm -rf "$TMP_A04"
-          echo "Synced SM-A045F reference files into $DEST_DIR"
+          ls -la "$DEST_DIR"
 
       - name: Verify local device config - ${{ inputs.STOCK_DEVICE }}
         run: |
@@ -340,12 +351,12 @@ jobs:
           rm -rf "$FIRM_DIR"/*_b.img
 
           for img in "$FIRM_DIR"/*_a.img; do
-              [ -f "$img" ] || continue
-              mv -f "$img" "${img%_a.img}.img"
+            [ -f "$img" ] || continue
+            mv -f "$img" "${img%_a.img}.img"
           done
 
           if [ -n "$STOCK_DEVICE" ] && [ "$STOCK_DEVICE" != "None" ]; then
-              find "$FIRM_DIR" -mindepth 1 -maxdepth 1 \
+            find "$FIRM_DIR" -mindepth 1 -maxdepth 1 \
               ! -name 'product.img' \
               ! -name 'system.img' \
               ! -name 'system_ext.img' \
@@ -361,15 +372,15 @@ jobs:
           source "$(pwd)/scripts/debloat.sh"
 
           if [ "$DEBLOAT_ROM" = "True" ]; then
-              DEBLOAT "$FIRM_DIR"
+            DEBLOAT "$FIRM_DIR"
           fi
 
           if [ "$DEBLOAT_SAMSUNG_BIXBY" = "True" ]; then
-              DEBLOAT_SAMSUNG_BIXBY_APPS "$FIRM_DIR"
+            DEBLOAT_SAMSUNG_BIXBY_APPS "$FIRM_DIR"
           fi
 
           if [ "$DEBLOAT_SAMSUNG_DEX" = "True" ]; then
-              DEBLOAT_SAMSUNG_DEX_APPS "$FIRM_DIR"
+            DEBLOAT_SAMSUNG_DEX_APPS "$FIRM_DIR"
           fi
 
       - name: Patch 32-Bit HALs
@@ -378,14 +389,14 @@ jobs:
 
           TARGET_ROM_CPU_ABILIST="$(GET_PROP "$FIRM_DIR" "system" "ro.system.product.cpu.abilist")"
           if [ -z "$TARGET_ROM_CPU_ABILIST" ]; then
-              TARGET_ROM_CPU_ABILIST="$(GET_PROP "$FIRM_DIR" "product" "ro.product.cpu.abilist")"
+            TARGET_ROM_CPU_ABILIST="$(GET_PROP "$FIRM_DIR" "product" "ro.product.cpu.abilist")"
           fi
 
           if [ "$TARGET_ROM_CPU_ABILIST" = "arm64-v8a" ] || [ "$STOCK_DEVICE" = "SM-A045F" ]; then
-              echo "TARGET ROM CPU ABI: $TARGET_ROM_CPU_ABILIST - applying 32-bit HALs patch for $STOCK_DEVICE."
-              PATCH_32BIT_HALS "$FIRM_DIR"
+            echo "TARGET ROM CPU ABI: $TARGET_ROM_CPU_ABILIST - applying 32-bit HALs patch for $STOCK_DEVICE."
+            PATCH_32BIT_HALS "$FIRM_DIR"
           else
-              echo "TARGET ROM CPU ABI: $TARGET_ROM_CPU_ABILIST - skipping 32-bit HALs patch."
+            echo "TARGET ROM CPU ABI: $TARGET_ROM_CPU_ABILIST - skipping 32-bit HALs patch."
           fi
 
       - name: Apply stock device configuration
@@ -394,11 +405,11 @@ jobs:
           source "$(pwd)/scripts/ProjectDozG.sh"
 
           if [ "$STOCK_DEVICE" != "None" ]; then
-              APPLY_STOCK_CONFIG "$STOCK_DEVICE" "$FIRM_DIR"
-              DECOMPILE "$APKTOOL" "$FIRM_DIR/system/system/framework" "$FIRM_DIR/system/system/framework/ssrm.jar" "$WORK_DIR"
-              PATCH_SSRM "$WORK_DIR/ssrm"
-              RECOMPILE "$APKTOOL" "$FIRM_DIR/system/system/framework" "$WORK_DIR/ssrm" "$WORK_DIR"
-              mv -f "$WORK_DIR/ssrm.jar" "$FIRM_DIR/system/system/framework/"
+            APPLY_STOCK_CONFIG "$STOCK_DEVICE" "$FIRM_DIR"
+            DECOMPILE "$APKTOOL" "$FIRM_DIR/system/system/framework" "$FIRM_DIR/system/system/framework/ssrm.jar" "$WORK_DIR"
+            PATCH_SSRM "$WORK_DIR/ssrm"
+            RECOMPILE "$APKTOOL" "$FIRM_DIR/system/system/framework" "$WORK_DIR/ssrm" "$WORK_DIR"
+            mv -f "$WORK_DIR/ssrm.jar" "$FIRM_DIR/system/system/framework/"
           fi
 
       - name: Add china smart manager - ${{ inputs.ADD_CHINA_SMART_MANAGER }}
@@ -406,7 +417,7 @@ jobs:
           source "$(pwd)/scripts/ProjectDozG.sh"
 
           if [ "$ADD_CHINA_SMART_MANAGER" = "True" ]; then
-              ADD_CHINA_SMART_MANAGER "$FIRM_DIR"
+            ADD_CHINA_SMART_MANAGER "$FIRM_DIR"
           fi
 
       - name: Add samsung flagship apps - ${{ inputs.ADD_SAMSUNG_FLAGSHIP_APPS }}
@@ -414,9 +425,9 @@ jobs:
           source "$(pwd)/scripts/ProjectDozG.sh"
 
           if [ "$ADD_SAMSUNG_FLAGSHIP_APPS" = "True" ]; then
-              ADD_SAMSUNG_OCR_APP "$FIRM_DIR"
-              ADD_SAMSUNG_IMPORTANT_APPS "$FIRM_DIR"
-              ADD_SAMSUNG_FULL_PHOTOEDITOR_APP "$FIRM_DIR"
+            ADD_SAMSUNG_OCR_APP "$FIRM_DIR"
+            ADD_SAMSUNG_IMPORTANT_APPS "$FIRM_DIR"
+            ADD_SAMSUNG_FULL_PHOTOEDITOR_APP "$FIRM_DIR"
           fi
 
       - name: Add custom features - ${{ inputs.ADD_CUSTOM_FEATURES }}
@@ -424,7 +435,7 @@ jobs:
           source "$(pwd)/scripts/ProjectDozG.sh"
 
           if [ "$ADD_CUSTOM_FEATURES" = "True" ]; then
-              APPLY_CUSTOM_FEATURES "$FIRM_DIR"
+            APPLY_CUSTOM_FEATURES "$FIRM_DIR"
           fi
 
       - name: Patch flag secure, secure folder and private share - ${{ inputs.PATCH_FLAG_SECURE }} - ${{ inputs.PATCH_SECURE_FOLDER }} - ${{ inputs.PATCH_PRIVATE_SHARE }}
@@ -435,30 +446,30 @@ jobs:
           DECOMPILE "$APKTOOL" "$FIRM_DIR/system/system/framework" "$FIRM_DIR/system/system/framework/services.jar" "$WORK_DIR"
 
           if [ "$PATCH_FLAG_SECURE" = "True" ]; then
-              PATCH_FLAG_SECURE "$FIRM_DIR" "$WORK_DIR/services"
+            PATCH_FLAG_SECURE "$FIRM_DIR" "$WORK_DIR/services"
           fi
 
           if [ "$PATCH_SECURE_FOLDER" = "True" ]; then
-              PATCH_SECURE_FOLDER "$FIRM_DIR" "$WORK_DIR/services"
+            PATCH_SECURE_FOLDER "$FIRM_DIR" "$WORK_DIR/services"
           fi
 
           if [ "$PATCH_PRIVATE_SHARE" = "True" ]; then
-              PATCH_PRIVATE_SHARE "$WORK_DIR/services"
+            PATCH_PRIVATE_SHARE "$WORK_DIR/services"
           fi
 
           PATCH_KNOX_GUARD "$WORK_DIR/services"
 
           if [ "$ADD_CHINA_SMART_MANAGER" = "True" ] || [ "$ADD_SAMSUNG_FLAGSHIP_APPS" = "True" ]; then
-              PATCH_APK_SHARED_USER_ID_VERIFICATION "$FIRM_DIR" "$WORK_DIR/services"
+            PATCH_APK_SHARED_USER_ID_VERIFICATION "$FIRM_DIR" "$WORK_DIR/services"
           fi
 
           if [ -d "$WORK_DIR/services" ]; then
-              RECOMPILE "$APKTOOL" "$FIRM_DIR/system/system/framework" "$WORK_DIR/services" "$WORK_DIR"
+            RECOMPILE "$APKTOOL" "$FIRM_DIR/system/system/framework" "$WORK_DIR/services" "$WORK_DIR"
           fi
 
           if [ -f "$WORK_DIR/services.jar" ]; then
-              mv -f "$WORK_DIR/services.jar" "$FIRM_DIR/system/system/framework/"
-              echo "All done, patch complete"
+            mv -f "$WORK_DIR/services.jar" "$FIRM_DIR/system/system/framework/"
+            echo "All done, patch complete"
           fi
 
       - name: Patch bluetooth library - ${{ inputs.PATCH_BLUETOOTH_LIBRARY }}
@@ -466,7 +477,7 @@ jobs:
           source "$(pwd)/scripts/ProjectDozG.sh"
 
           if [ "$PATCH_BLUETOOTH_LIBRARY" = "True" ]; then
-              PATCH_BT_LIB "$FIRM_DIR" "$WORK_DIR"
+            PATCH_BT_LIB "$FIRM_DIR" "$WORK_DIR"
           fi
 
       - name: Apply others features and patch
@@ -498,8 +509,8 @@ jobs:
           SIZE="$SUPER_SIZE_BYTES"
           SLOTS=""
           if [ "$STOCK_DEVICE" != "None" ]; then
-              [ -z "$SIZE" ] && SIZE="$(GET_DEVICE_CONFIG "$STOCK_DEVICE" SUPER_SIZE)"
-              SLOTS="$(GET_DEVICE_CONFIG "$STOCK_DEVICE" SUPER_METADATA_SLOTS)"
+            [ -z "$SIZE" ] && SIZE="$(GET_DEVICE_CONFIG "$STOCK_DEVICE" SUPER_SIZE)"
+            SLOTS="$(GET_DEVICE_CONFIG "$STOCK_DEVICE" SUPER_METADATA_SLOTS)"
           fi
 
           PACK_SUPER_IMG "$OUT_DIR" "$SIZE" "${SLOTS:-2}"
@@ -509,7 +520,7 @@ jobs:
           echo "BUILD_TIME=$(TZ='Asia/Dhaka' date '+%Y-%m-%d %I:%M:%S %p UTC+6')" | tee -a "$GITHUB_ENV"
           ZIP_NAME="${{ inputs.TARGET_DEVICE }}_Port_For_${{ inputs.STOCK_DEVICE }}.zip"
           if [ "$STOCK_DEVICE" = "SM-A127F" ] && [ "$A127F_KERNEL" != "none" ]; then
-              ZIP_NAME="${{ inputs.TARGET_DEVICE }}_Port_For_${{ inputs.STOCK_DEVICE }}_K${A127F_KERNEL}.zip"
+            ZIP_NAME="${{ inputs.TARGET_DEVICE }}_Port_For_${{ inputs.STOCK_DEVICE }}_K${A127F_KERNEL}.zip"
           fi
           ZIP_PATH="$OUT_DIR/$ZIP_NAME"
 
@@ -517,36 +528,36 @@ jobs:
           FILE_COUNT=$(printf '%s\n' "$FILE_LIST" | grep -c . || true)
 
           {
-              echo "ZIP_FILE_COUNT=$FILE_COUNT"
-              echo "ZIP_FILE_LIST<<EOF"
-              echo "$FILE_LIST"
-              echo "EOF"
+            echo "ZIP_FILE_COUNT=$FILE_COUNT"
+            echo "ZIP_FILE_LIST<<EOF"
+            echo "$FILE_LIST"
+            echo "EOF"
           } >> "$GITHUB_ENV"
 
           if [ "$COMPRESS_IMG" = "xz" ]; then
-              echo "Compressing all .img files to .xz..."
-              for img in "$OUT_DIR"/*.img; do
-                  [ -f "$img" ] || continue
-                  echo "Compressing $img"
-                  xz -5 -T0 "$img"
-              done
+            echo "Compressing all .img files to .xz..."
+            for img in "$OUT_DIR"/*.img; do
+              [ -f "$img" ] || continue
+              echo "Compressing $img"
+              xz -5 -T0 "$img"
+            done
 
           elif [ "$COMPRESS_IMG" = "br" ]; then
-              echo "Compressing all .img files to .br..."
-              for img in "$OUT_DIR"/*.img; do
-                  [ -f "$img" ] || continue
-                  echo "Compressing $img"
-                  pv -pterab "$img" | brotli -q 5 > "${img}.br"
-                  rm -f "$img"
-              done
+            echo "Compressing all .img files to .br..."
+            for img in "$OUT_DIR"/*.img; do
+              [ -f "$img" ] || continue
+              echo "Compressing $img"
+              pv -pterab "$img" | brotli -q 5 > "${img}.br"
+              rm -f "$img"
+            done
           fi
 
           if [ "$CREATE_FLASHABLE_ZIP" = "True" ]; then
-              source "$(pwd)/scripts/ProjectDozG.sh"
-              MAKE_FLASHABLE_ZIP "$OUT_DIR" "$(pwd)/installer" "$ZIP_PATH"
+            source "$(pwd)/scripts/ProjectDozG.sh"
+            MAKE_FLASHABLE_ZIP "$OUT_DIR" "$(pwd)/installer" "$ZIP_PATH"
           else
-              echo "Creating zip: $ZIP_NAME"
-              7z a -tzip "$ZIP_PATH" "$OUT_DIR"/* -mx=5
+            echo "Creating zip: $ZIP_NAME"
+            7z a -tzip "$ZIP_PATH" "$OUT_DIR"/* -mx=5
           fi
           echo "ZIP_PATH=$ZIP_PATH" | tee -a "$GITHUB_ENV"
 
