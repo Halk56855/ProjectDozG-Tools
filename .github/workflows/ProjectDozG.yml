@@ -1,4 +1,4 @@
-Name: ProjectDozG Tools
+name: ProjectDozG Tools
 
 on:
   workflow_dispatch:
