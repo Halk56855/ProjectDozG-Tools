@@ -1,4 +1,4 @@
-name: ProjectDozG Tools
+Name: ProjectDozG Tools
 
 on:
   workflow_dispatch:
@@ -219,7 +219,6 @@ jobs:
           echo "SUPER_SIZE_BYTES=${{ inputs.SUPER_SIZE_BYTES }}" | tee -a "$GITHUB_ENV"
           echo "CREATE_FLASHABLE_ZIP=${{ inputs.CREATE_FLASHABLE_ZIP }}" | tee -a "$GITHUB_ENV"
 
-          # SM-A045F runs Linux kernel 4.19 (below 5.10 BPF), so enable OneUI 8 tethering apex automatically.
           if [ "$STOCK_DEV" = "SM-A045F" ] || { [ "$STOCK_DEV" = "SM-A127F" ] && [ "${{ inputs.A127F_KERNEL }}" = "4.19" ]; }; then
               echo "USE_UI_8_TETHERING_APEX=True" | tee -a "$GITHUB_ENV"
           fi
@@ -562,6 +561,6 @@ EOF
           export ONEUI_VERSION="$((ONEUI_VERSION / 10000)).$(((ONEUI_VERSION / 100) % 100))"
           export BUILD_VERSION=$(GET_PROP "$FIRM_DIR" "system" "ro.build.version.incremental")
           export SDK_VERSION=$(GET_PROP "$FIRM_DIR" "system" "ro.system.build.version.sdk")
-          export SECURITY_PATCH=$(GET_PROP "$FIRM_DIR" "system" "ro.system.build.version.security_patch")
+          export SECURITY_PATCH=$(GET_PROP "$FIRM_DIR" "system" "ro.build.version.security_patch")
           export CPU_ABILIST=$(GET_PROP "$FIRM_DIR" "system" "ro.system.product.cpu.abilist")
           bash release.sh
