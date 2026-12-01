@@ -1,4 +1,4 @@
-name: ProjectDozG Tools
+Name: ProjectDozG Tools
 
 on:
   workflow_dispatch:
@@ -18,9 +18,9 @@ on:
         default: "SM-A045F"
 
       TARGET_DEVICE:
-        description: "TARGET_DEVICE_MODEL."
+        description: "TARGET_DEVICE_MODEL (e.g. SM-A057F for Galaxy A05s)."
         required: true
-        default: "SM-A176B"
+        default: "SM-A057F"
 
       TARGET_DEVICE_CSC_OR_DOWNLOAD_LINK:
         description: "Input target device CSC code or direct download link."
@@ -175,7 +175,7 @@ on:
 
 jobs:
   build:
-    name: Start ProjectDozG Tools (${{ inputs.STOCK_DEVICE }})
+    name: Start ProjectDozG Tools (${{ inputs.STOCK_DEVICE }} <- ${{ inputs.TARGET_DEVICE }})
     runs-on: ubuntu-24.04
 
     steps:
@@ -187,13 +187,18 @@ jobs:
 
       - name: Set variables
         run: |
-          echo "STOCK_DEVICE=${{ inputs.STOCK_DEVICE }}" | tee -a "$GITHUB_ENV"
-          echo "TARGET_DEVICE=${{ inputs.TARGET_DEVICE }}" | tee -a "$GITHUB_ENV"
+          STOCK_DEV="${{ inputs.STOCK_DEVICE }}"
+          TARGET_DEV="${{ inputs.TARGET_DEVICE }}"
+          [ -z "$STOCK_DEV" ] && STOCK_DEV="SM-A045F"
+          [ -z "$TARGET_DEV" ] && TARGET_DEV="SM-A057F"
+
+          echo "STOCK_DEVICE=$STOCK_DEV" | tee -a "$GITHUB_ENV"
+          echo "TARGET_DEVICE=$TARGET_DEV" | tee -a "$GITHUB_ENV"
           echo "TARGET_DEVICE_CSC_OR_DOWNLOAD_LINK=${{ inputs.TARGET_DEVICE_CSC_OR_DOWNLOAD_LINK }}" | tee -a "$GITHUB_ENV"
           echo "TARGET_FW_VERSION=${{ inputs.TARGET_FW_VERSION }}" | tee -a "$GITHUB_ENV"
 
-          echo "FIRM_DIR=$(pwd)/FW/${{ inputs.TARGET_DEVICE }}" | tee -a "$GITHUB_ENV"
-          echo "OUT_DIR=$(pwd)/OUT" | tee - a "$GITHUB_ENV"
+          echo "FIRM_DIR=$(pwd)/FW/${TARGET_DEV}" | tee -a "$GITHUB_ENV"
+          echo "OUT_DIR=$(pwd)/OUT" | tee -a "$GITHUB_ENV"
           echo "WORK_DIR=$(pwd)/WORK" | tee -a "$GITHUB_ENV"
           echo "DEVICES_DIR=$(pwd)/platform" | tee -a "$GITHUB_ENV"
           echo "APKTOOL=$(pwd)/external-bin/java/apktool.jar" | tee -a "$GITHUB_ENV"
@@ -215,17 +220,75 @@ jobs:
           echo "CREATE_FLASHABLE_ZIP=${{ inputs.CREATE_FLASHABLE_ZIP }}" | tee -a "$GITHUB_ENV"
 
           # SM-A045F runs Linux kernel 4.19 (below 5.10 BPF), so enable OneUI 8 tethering apex automatically.
-          if [ "${{ inputs.STOCK_DEVICE }}" = "SM-A045F" ] || { [ "${{ inputs.STOCK_DEVICE }}" = "SM-A127F" ] && [ "${{ inputs.A127F_KERNEL }}" = "4.19" ]; }; then
+          if [ "$STOCK_DEV" = "SM-A045F" ] || { [ "$STOCK_DEV" = "SM-A127F" ] && [ "${{ inputs.A127F_KERNEL }}" = "4.19" ]; }; then
               echo "USE_UI_8_TETHERING_APEX=True" | tee -a "$GITHUB_ENV"
           fi
 
           echo "OUTPUT_FILESYSTEM=${{ inputs.OUTPUT_FILESYSTEM }}" | tee -a "$GITHUB_ENV"
           echo "COMPRESS_IMG=${{ inputs.COMPRESS_IMG }}" | tee -a "$GITHUB_ENV"
 
+      - name: Sync SM-A045F files from BROM-ext4-a04
+        if: inputs.STOCK_DEVICE == 'SM-A045F'
+        run: |
+          set -e
+          A04_REPO_URL="https://github.com/Halk56855/BROM-ext4-a04.git"
+          A04_COMMIT="588e1ec51fa5dc9d04b41cff0b27632f59afd0b1"
+          TMP_A04="$(pwd)/.tmp_a04_src"
+          DEV_BASE="${DEVICES_DIR:-$(pwd)/platform}"
+          DEST_DIR="${DEV_BASE}/SM-A045F"
+
+          rm -rf "$TMP_A04"
+          mkdir -p "$TMP_A04" "$DEST_DIR/Stock"
+
+          git init -q "$TMP_A04"
+          git -C "$TMP_A04" remote add origin "$A04_REPO_URL"
+          git -C "$TMP_A04" fetch --depth 1 origin "$A04_COMMIT"
+          git -C "$TMP_A04" sparse-checkout init --cone
+          git -C "$TMP_A04" sparse-checkout set patches/target/a04
+          git -C "$TMP_A04" checkout -q FETCH_HEAD
+
+          SRC_A04="$TMP_A04/patches/target/a04"
+
+          if [ -d "$SRC_A04/files" ]; then
+              cp -rn "$SRC_A04/files/." "$DEST_DIR/Stock/" || true
+          fi
+
+          if [ -d "$SRC_A04/edits" ]; then
+              cp -rn "$SRC_A04/edits/." "$DEST_DIR/Stock/" || true
+              if [ -f "$SRC_A04/edits/system/system/etc/floating_feature.xml" ]; then
+                  cp -f "$SRC_A04/edits/system/system/etc/floating_feature.xml" "$DEST_DIR/floating_feature.xml"
+              fi
+          fi
+
+          if [ -f "$SRC_A04/config/parts_info" ]; then
+              cp -f "$SRC_A04/config/parts_info" "$DEST_DIR/parts_info"
+              echo "=== parts_info for SM-A045F ==="
+              cat "$DEST_DIR/parts_info"
+          fi
+
+          if [ ! -f "$DEST_DIR/config" ]; then
+              cat <<'EOF' > "$DEST_DIR/config"
+STOCK_VNDK_VERSION=31
+USE_ALT_SDHMS_APP=TRUE
+STOCK_HAS_AB_SLOT=FALSE
+STOCK_DEVICE_CHIPSET=mt6765
+STOCK_HAS_ESIM_SUPPORT=FALSE
+SDHMS_MAX_SUPPORTED_OS_SDK=34
+STOCK_HAS_SEPARATE_SYSTEM_EXT=FALSE
+STOCK_DVFS_FILENAME=dvfs_policy_mt6765_xx
+STOCK_SIOP_POLICY_FILENAME=siop_a04_mt6765
+STOCK_DEVICE_CPU_ABILIST=arm64-v8a,armeabi-v7a,armeabi
+SOURCE=A045FXXU7EXH2
+EOF
+          fi
+
+          rm -rf "$TMP_A04"
+          echo "Synced SM-A045F reference files into $DEST_DIR"
+
       - name: Verify local device config - ${{ inputs.STOCK_DEVICE }}
         run: |
           source "$(pwd)/scripts/device_utils.sh"
-          VERIFY_DEVICE_CONFIG "$STOCK_DEVICE" "$DEVICES_DIR"
+          VERIFY_DEVICE_CONFIG "$STOCK_DEVICE" "${DEVICES_DIR:-$(pwd)/platform}"
 
       - name: Check disk space
         id: disk
@@ -253,6 +316,10 @@ jobs:
           sudo modprobe f2fs || true
           [ -d GoFileDownloader ] || git clone https://github.com/SN-Abdullah-Al-Noman/GoFileDownloader.git
           pip install --break-system-packages -r GoFileDownloader/requirements.txt
+
+          FIRM_DIR="${FIRM_DIR:-$(pwd)/FW/${TARGET_DEVICE:-SM-A057F}}"
+          OUT_DIR="${OUT_DIR:-$(pwd)/OUT}"
+          WORK_DIR="${WORK_DIR:-$(pwd)/WORK}"
           mkdir -p "$FIRM_DIR" "$OUT_DIR" "$WORK_DIR"
 
       - name: Download firmware ▶️ ${{ inputs.TARGET_DEVICE }} - ${{ inputs.TARGET_DEVICE_CSC_OR_DOWNLOAD_LINK }}
@@ -415,8 +482,8 @@ jobs:
           source "$(pwd)/scripts/ProjectDozG.sh"
           B_ID="$(grep -m1 '^ro.system.build.id=' "$FIRM_DIR/system/system/build.prop" | cut -d= -f2 | tr -d '\r')"
           B_V="$(grep -m1 '^ro.system.build.version.incremental=' "$FIRM_DIR/system/system/build.prop" | cut -d= -f2 | tr -d '\r')"
-          BUILD_PROP "$FIRM_DIR" "system" "ro.build.display.id" "ProjectDozG Tool+ Paradigm (${STOCK_DEVICE}) ${B_ID} ${B_V}"
-          BUILD_PROP "$FIRM_DIR" "product" "ro.build.display.id" "ProjectDozG Tool+ Paradigm (${STOCK_DEVICE}) ${B_ID} ${B_V}"
+          BUILD_PROP "$FIRM_DIR" "system" "ro.build.display.id" "ProjectDozG Tool+ Paradigm (${STOCK_DEVICE} <- ${TARGET_DEVICE}) ${B_ID} ${B_V}"
+          BUILD_PROP "$FIRM_DIR" "product" "ro.build.display.id" "ProjectDozG Tool+ Paradigm (${STOCK_DEVICE} <- ${TARGET_DEVICE}) ${B_ID} ${B_V}"
           BUILD_IMG "$FIRM_DIR" "all" "$OUTPUT_FILESYSTEM" "$OUT_DIR"
 
       - name: Add SM-A127F kernel vendor/odm - ${{ inputs.A127F_KERNEL }}
@@ -495,6 +562,6 @@ jobs:
           export ONEUI_VERSION="$((ONEUI_VERSION / 10000)).$(((ONEUI_VERSION / 100) % 100))"
           export BUILD_VERSION=$(GET_PROP "$FIRM_DIR" "system" "ro.build.version.incremental")
           export SDK_VERSION=$(GET_PROP "$FIRM_DIR" "system" "ro.system.build.version.sdk")
-          export SECURITY_PATCH=$(GET_PROP "$FIRM_DIR" "system" "ro.build.version.security_patch")
+          export SECURITY_PATCH=$(GET_PROP "$FIRM_DIR" "system" "ro.system.build.version.security_patch")
           export CPU_ABILIST=$(GET_PROP "$FIRM_DIR" "system" "ro.system.product.cpu.abilist")
           bash release.sh
