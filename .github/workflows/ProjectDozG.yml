@@ -1,21 +1,21 @@
-name: ProjectDozG Tools
+Name: ProjectDozG Tools
 
 on:
   workflow_dispatch:
     inputs:
-      
       STOCK_DEVICE:
         description: "Select Stock Device"
         required: true
         type: choice
         options:
+          - SM-A045F
           - SM-A055F
           - SM-N985F
           - SM-A065F
           - SM-A225F
           - SM-A127F
           - None
-        default: "SM-A127F"
+        default: "SM-A045F"
 
       TARGET_DEVICE:
         description: "TARGET_DEVICE_MODEL."
@@ -32,14 +32,14 @@ on:
         required: false
 
       OUTPUT_FILESYSTEM:
-        description: "Output filesystem. e.g erofs / ext4 / f2fs"
+        description: "Output filesystem. e.g ext4 / erofs / f2fs (ext4 recommended for SM-A045F)"
         required: true
         type: choice
         options:
-          - "erofs"
           - "ext4"
+          - "erofs"
           - "f2fs"
-        default: "erofs"
+        default: "ext4"
 
       DEBLOAT_ROM:
         description: "Debloat downloaded rom (True/False)"
@@ -132,14 +132,14 @@ on:
         default: "True"
 
       A127F_KERNEL:
-        description: "SM-A127F only: kernel vendor/odm to pack (please set none for other stock devices)"
+        description: "SM-A127F only: kernel vendor/odm to pack (keep none for SM-A045F or other devices)"
         required: true
         type: choice
         options:
+          - "none"
           - "5.10"
           - "4.19"
-          - "none"
-        default: "5.10"
+        default: "none"
 
       PACK_SUPER_IMG:
         description: "Pack system/product/system_ext/vendor/odm into super.img"
@@ -148,14 +148,14 @@ on:
         options:
           - "True"
           - "False"
-        default: "False"
+        default: "True"
 
       SUPER_SIZE_BYTES:
-        description: "Real super partition size in bytes [ SM-A127X Only ] (for user keep it blank , staff only)"
+        description: "Real super partition size in bytes (leave blank to read from platform/SM-A045F/config)"
         required: false
 
       CREATE_FLASHABLE_ZIP:
-        description: "Create flashable zip using the installer [ SM-A127X Only ]"
+        description: "Create flashable zip using the installer"
         required: true
         type: choice
         options:
@@ -175,7 +175,7 @@ on:
 
 jobs:
   build:
-    name: Start ProjectDozG Tools
+    name: Start ProjectDozG Tools (${{ inputs.STOCK_DEVICE }})
     runs-on: ubuntu-24.04
 
     steps:
@@ -193,7 +193,7 @@ jobs:
           echo "TARGET_FW_VERSION=${{ inputs.TARGET_FW_VERSION }}" | tee -a "$GITHUB_ENV"
 
           echo "FIRM_DIR=$(pwd)/FW/${{ inputs.TARGET_DEVICE }}" | tee -a "$GITHUB_ENV"
-          echo "OUT_DIR=$(pwd)/OUT" | tee -a "$GITHUB_ENV"
+          echo "OUT_DIR=$(pwd)/OUT" | tee - a "$GITHUB_ENV"
           echo "WORK_DIR=$(pwd)/WORK" | tee -a "$GITHUB_ENV"
           echo "DEVICES_DIR=$(pwd)/platform" | tee -a "$GITHUB_ENV"
           echo "APKTOOL=$(pwd)/external-bin/java/apktool.jar" | tee -a "$GITHUB_ENV"
@@ -201,9 +201,6 @@ jobs:
           echo "DEBLOAT_ROM=${{ inputs.DEBLOAT_ROM }}" | tee -a "$GITHUB_ENV"
           echo "DEBLOAT_SAMSUNG_BIXBY=${{ inputs.DEBLOAT_SAMSUNG_BIXBY }}" | tee -a "$GITHUB_ENV"
           echo "DEBLOAT_SAMSUNG_DEX=${{ inputs.DEBLOAT_SAMSUNG_DEX }}" | tee -a "$GITHUB_ENV"
-          echo "USE_UI_8_TETHERING_APEX=${{ inputs.USE_UI_8_TETHERING_APEX }}" | tee -a "$GITHUB_ENV"
-          echo "SETTINGS_MOD=${{ inputs.SETTINGS_MOD }}" | tee -a "$GITHUB_ENV"
-          echo "SETUPWIZARD_MOD=${{ inputs.SETUPWIZARD_MOD }}" | tee -a "$GITHUB_ENV"
           echo "ADD_CHINA_SMART_MANAGER=${{ inputs.ADD_CHINA_SMART_MANAGER }}" | tee -a "$GITHUB_ENV"
           echo "ADD_SAMSUNG_FLAGSHIP_APPS=${{ inputs.ADD_SAMSUNG_FLAGSHIP_APPS }}" | tee -a "$GITHUB_ENV"
           echo "ADD_CUSTOM_FEATURES=${{ inputs.ADD_CUSTOM_FEATURES }}" | tee -a "$GITHUB_ENV"
@@ -211,15 +208,14 @@ jobs:
           echo "PATCH_SECURE_FOLDER=${{ inputs.PATCH_SECURE_FOLDER }}" | tee -a "$GITHUB_ENV"
           echo "PATCH_PRIVATE_SHARE=${{ inputs.PATCH_PRIVATE_SHARE }}" | tee -a "$GITHUB_ENV"
           echo "PATCH_BLUETOOTH_LIBRARY=${{ inputs.PATCH_BLUETOOTH_LIBRARY }}" | tee -a "$GITHUB_ENV"
-          echo "PATCH_SIDE_FINGERPRINT=${{ inputs.PATCH_SIDE_FINGERPRINT }}" | tee -a "$GITHUB_ENV"
 
           echo "A127F_KERNEL=${{ inputs.A127F_KERNEL }}" | tee -a "$GITHUB_ENV"
           echo "PACK_SUPER_IMG=${{ inputs.PACK_SUPER_IMG }}" | tee -a "$GITHUB_ENV"
           echo "SUPER_SIZE_BYTES=${{ inputs.SUPER_SIZE_BYTES }}" | tee -a "$GITHUB_ENV"
           echo "CREATE_FLASHABLE_ZIP=${{ inputs.CREATE_FLASHABLE_ZIP }}" | tee -a "$GITHUB_ENV"
 
-          # A 4.19 kernel is below 5.10 BPF, so it needs the OneUI 8 tethering apex (later entry wins in GITHUB_ENV).
-          if [ "${{ inputs.STOCK_DEVICE }}" = "SM-A127F" ] && [ "${{ inputs.A127F_KERNEL }}" = "4.19" ]; then
+          # SM-A045F runs Linux kernel 4.19 (below 5.10 BPF), so enable OneUI 8 tethering apex automatically.
+          if [ "${{ inputs.STOCK_DEVICE }}" = "SM-A045F" ] || { [ "${{ inputs.STOCK_DEVICE }}" = "SM-A127F" ] && [ "${{ inputs.A127F_KERNEL }}" = "4.19" ]; }; then
               echo "USE_UI_8_TETHERING_APEX=True" | tee -a "$GITHUB_ENV"
           fi
 
@@ -253,7 +249,6 @@ jobs:
           sudo apt update
           sudo apt install -y p7zip-full lz4 liblz4-1 liblz4-dev libzstd1 libzstd-dev build-essential android-sdk-libsparse-utils \
               f2fs-tools fuse2fs fuse3 e2fsprogs python3 python3-pip zipalign unzip jq perl xxd kmod erofs-utils curl wget brotli pv bc
-          # f2fs kernel module is only needed to mount f2fs images; the package does not exist for every runner kernel
           sudo apt install -y "linux-modules-extra-$(uname -r)" || echo "linux-modules-extra-$(uname -r) not available, continuing"
           sudo modprobe f2fs || true
           [ -d GoFileDownloader ] || git clone https://github.com/SN-Abdullah-Al-Noman/GoFileDownloader.git
@@ -292,7 +287,6 @@ jobs:
               -exec rm -rf {} +
           fi
 
-          # sudo required for f2fs img extract
           sudo bash -c 'source "'"$(pwd)"'/scripts/ProjectDozG.sh"; EXTRACT_FIRMWARE_IMG "'"$FIRM_DIR"'" "all"'
           sudo chown -R "$(id -u):$(id -g)" "$FIRM_DIR" && chmod -R u+rwX "$FIRM_DIR"
           rm -rf "$FIRM_DIR"/*.img
@@ -322,8 +316,8 @@ jobs:
               TARGET_ROM_CPU_ABILIST="$(GET_PROP "$FIRM_DIR" "product" "ro.product.cpu.abilist")"
           fi
 
-          if [ "$TARGET_ROM_CPU_ABILIST" = "arm64-v8a" ]; then
-              echo "TARGET ROM CPU ABI: $TARGET_ROM_CPU_ABILIST - applying 32-bit HALs patch."
+          if [ "$TARGET_ROM_CPU_ABILIST" = "arm64-v8a" ] || [ "$STOCK_DEVICE" = "SM-A045F" ]; then
+              echo "TARGET ROM CPU ABI: $TARGET_ROM_CPU_ABILIST - applying 32-bit HALs patch for $STOCK_DEVICE."
               PATCH_32BIT_HALS "$FIRM_DIR"
           else
               echo "TARGET ROM CPU ABI: $TARGET_ROM_CPU_ABILIST - skipping 32-bit HALs patch."
@@ -393,7 +387,6 @@ jobs:
               PATCH_APK_SHARED_USER_ID_VERIFICATION "$FIRM_DIR" "$WORK_DIR/services"
           fi
 
-          # Rebuild services.jar so every patch above lands in the ROM.
           if [ -d "$WORK_DIR/services" ]; then
               RECOMPILE "$APKTOOL" "$FIRM_DIR/system/system/framework" "$WORK_DIR/services" "$WORK_DIR"
           fi
@@ -403,7 +396,7 @@ jobs:
               echo "All done, patch complete"
           fi
 
-      - name: Patch bluetooth library- ${{ inputs.PATCH_BLUETOOTH_LIBRARY }}
+      - name: Patch bluetooth library - ${{ inputs.PATCH_BLUETOOTH_LIBRARY }}
         run: |
           source "$(pwd)/scripts/ProjectDozG.sh"
 
@@ -422,11 +415,12 @@ jobs:
           source "$(pwd)/scripts/ProjectDozG.sh"
           B_ID="$(grep -m1 '^ro.system.build.id=' "$FIRM_DIR/system/system/build.prop" | cut -d= -f2 | tr -d '\r')"
           B_V="$(grep -m1 '^ro.system.build.version.incremental=' "$FIRM_DIR/system/system/build.prop" | cut -d= -f2 | tr -d '\r')"
-          BUILD_PROP "$FIRM_DIR" "system" "ro.build.display.id" "ProjectDozG Tool+ Paradigm                                                  ${B_ID} ${B_V}"
-          BUILD_PROP "$FIRM_DIR" "product" "ro.build.display.id" "ProjectDozG Tool+ Paradigm                                                  ${B_ID} ${B_V}"
+          BUILD_PROP "$FIRM_DIR" "system" "ro.build.display.id" "ProjectDozG Tool+ Paradigm (${STOCK_DEVICE}) ${B_ID} ${B_V}"
+          BUILD_PROP "$FIRM_DIR" "product" "ro.build.display.id" "ProjectDozG Tool+ Paradigm (${STOCK_DEVICE}) ${B_ID} ${B_V}"
           BUILD_IMG "$FIRM_DIR" "all" "$OUTPUT_FILESYSTEM" "$OUT_DIR"
 
       - name: Add SM-A127F kernel vendor/odm - ${{ inputs.A127F_KERNEL }}
+        if: inputs.STOCK_DEVICE == 'SM-A127F'
         run: |
           source "$(pwd)/scripts/ProjectDozG.sh"
           FETCH_A127F_VENDOR_ODM "$STOCK_DEVICE" "$A127F_KERNEL" "$OUT_DIR"
@@ -445,7 +439,7 @@ jobs:
 
           PACK_SUPER_IMG "$OUT_DIR" "$SIZE" "${SLOTS:-2}"
 
-      - name: Compress all .img & make zip file before upload - - ${{ inputs.COMPRESS_IMG }}
+      - name: Compress all .img & make zip file before upload - ${{ inputs.COMPRESS_IMG }}
         run: |
           echo "BUILD_TIME=$(TZ='Asia/Dhaka' date '+%Y-%m-%d %I:%M:%S %p UTC+6')" | tee -a "$GITHUB_ENV"
           ZIP_NAME="${{ inputs.TARGET_DEVICE }}_Port_For_${{ inputs.STOCK_DEVICE }}.zip"
@@ -465,7 +459,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
           if [ "$COMPRESS_IMG" = "xz" ]; then
-              echo "Compressing all .img files to .xz (level 9)..."
+              echo "Compressing all .img files to .xz..."
               for img in "$OUT_DIR"/*.img; do
                   [ -f "$img" ] || continue
                   echo "Compressing $img"
@@ -473,11 +467,9 @@ jobs:
               done
 
           elif [ "$COMPRESS_IMG" = "br" ]; then
-              echo "Compressing all .img files to .br (Brotli level 11)..."
-
+              echo "Compressing all .img files to .br..."
               for img in "$OUT_DIR"/*.img; do
                   [ -f "$img" ] || continue
-
                   echo "Compressing $img"
                   pv -pterab "$img" | brotli -q 5 > "${img}.br"
                   rm -f "$img"
